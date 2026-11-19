@@ -160,7 +160,17 @@ int8_t Frame::rssi() { return this->rssi_; }
 std::string Frame::format() { return this->format_; }
 
 std::vector<uint8_t> Frame::as_raw() { return this->data_; }
-std::string Frame::as_hex() { return format_hex(this->data_); }
+std::string Frame::as_hex() {
+  // Self-contained: ESPHome 2026.11 no longer provides format_hex() returning std::string
+  static const char *const digits = "0123456789abcdef";
+  std::string out;
+  out.reserve(this->data_.size() * 2);
+  for (uint8_t b : this->data_) {
+    out += digits[b >> 4];
+    out += digits[b & 0x0F];
+  }
+  return out;
+}
 std::string Frame::as_rtlwmbus() {
   const size_t time_repr_size = sizeof("YYYY-MM-DD HH:MM:SS.00Z");
   char time_buffer[time_repr_size] = "1970-01-01 00:00:00.00Z";
