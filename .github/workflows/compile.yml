@@ -1,0 +1,45 @@
+name: Compile against ESPHome
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 5 * * 1"   # weekly, so new ESPHome releases/betas are caught early
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - channel: stable   # latest release (what your add-on builds with)
+            spec: "esphome"
+          - channel: beta     # upcoming release / pre-releases
+            spec: "--pre esphome"
+        # Beta failing = fix it now, in a small change, before it becomes the stable release.
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install ESPHome (${{ matrix.channel }})
+        run: pip install ${{ matrix.spec }}
+
+      - name: Show version
+        run: esphome version
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            ~/.esphome
+            ~/.cache/pip
+          key: esphome-${{ matrix.channel }}-${{ github.run_id }}
+          restore-keys: esphome-${{ matrix.channel }}-
+
+      - name: Compile
+        run: esphome compile ci/test.yaml

@@ -1,0 +1,68 @@
+# Minimal config used by CI (.github/workflows/compile.yml) to check that the
+# wmbus components still build against ESPHome. Not meant to be flashed.
+esphome:
+  name: ci-wmbus
+
+esp32:
+  board: nodemcu-32s
+  framework:
+    type: esp-idf
+
+external_components:
+  - source:
+      type: local
+      path: ../components
+    components: [wmbus_radio, wmbus_common, wmbus_meter]
+
+logger:
+  level: DEBUG
+
+wifi:
+  ssid: ci
+  password: ci-password-123
+
+spi:
+  mosi_pin: GPIO32
+  clk_pin: GPIO33
+  miso_pin: GPIO19
+
+wmbus_radio:
+  radio_type: CC1101
+  irq_pin: GPIO22
+  cs_pin: GPIO23
+  frequency: 868.950MHz
+  sync_mode: NORMAL
+  on_frame:
+    - then:
+        - logger.log:
+            format: "Frame received: RSSI=%ddBm, Mode=%s, Data=%s"
+            args: [ 'frame->rssi()', 'toString(frame->link_mode())', 'frame->as_hex().c_str()' ]
+
+wmbus_common:
+  drivers:
+    - apator162
+
+wmbus_meter:
+  - id: water_meter
+    meter_id: 0x12345678
+    type: apator162
+    key: "00000000000000000000000000000000"
+    on_telegram:
+      - logger.log:
+          format: "Telegram received from water meter"
+
+sensor:
+  - platform: wmbus_meter
+    parent_id: water_meter
+    field: total_m3
+    name: "Water total"
+    unit_of_measurement: "m³"
+    device_class: water
+    state_class: total_increasing
+    accuracy_decimals: 3
+
+text_sensor:
+  - platform: wmbus_meter
+    parent_id: water_meter
+    field: status
+    name: "Water status"
